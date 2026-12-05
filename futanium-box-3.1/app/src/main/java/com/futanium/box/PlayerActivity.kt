@@ -2070,6 +2070,8 @@ val p = ExoPlayer.Builder(this)
     }
 }
 
+}) // FECHA O p.addListener
+
         // =====================================================
         // IDENTIFICAÇÃO AUTOMÁTICA + MPD
         // =====================================================
