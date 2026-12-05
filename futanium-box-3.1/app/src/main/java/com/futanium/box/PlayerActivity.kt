@@ -1253,6 +1253,20 @@ val streamConfig = parseStreamConfig(originalUrl)
 
 val url = streamConfig?.url ?: originalUrl
 val clearKey = streamConfig?.clearKey.orEmpty()
+
+// Identifica se a API enviou um M3U8 com ClearKey.
+val hasClearKey = clearKey.isNotBlank()
+
+// Se recebeu uma chave, ela precisa ser válida.
+// Não permite reproduzir esse canal como M3U8 normal.
+if (hasClearKey && buildClearKeyResponse(clearKey) == null) {
+    showPlayerDiagnostic(
+        "ERRO CLEARKEY\n\n" +
+        "A API enviou uma chave inválida.\n\n" +
+        "Verifique o formato KID:KEY."
+    )
+    return
+}
         val title = intent.getStringExtra(EXTRA_TITLE).orEmpty()
         val referer = intent.getStringExtra(EXTRA_REFERER)
         val ua = intent.getStringExtra(EXTRA_USER_AGENT)
@@ -1345,16 +1359,38 @@ val clearKey = streamConfig?.clearKey.orEmpty()
 // LINK DIRETO M3U8 / MPD / JSON
 // =====================================================
 
-initPlayer(
-    url,
-    title,
-    referer,
-    ua,
-    cookie,
-    subtitleUrl,
-    origin,
-    clearKey
-)
+if (hasClearKey) {
+
+    Log.i(TAG, "ROTA SELECIONADA: HLS COM CLEARKEY")
+
+    initPlayer(
+        url,
+        title,
+        referer,
+        ua,
+        cookie,
+        subtitleUrl,
+        origin,
+        clearKey,
+        true
+    )
+
+} else {
+
+    Log.i(TAG, "ROTA SELECIONADA: HLS NORMAL")
+
+    initPlayer(
+        url,
+        title,
+        referer,
+        ua,
+        cookie,
+        subtitleUrl,
+        origin,
+        "",
+        false
+    )
+}
     }
 
     // =========================================================
@@ -1844,7 +1880,8 @@ private fun scheduleReconnect() {
     cookie: String?,
     subtitleUrl: String?,
     origin: String?,
-    clearKey: String = ""
+    clearKey: String = "",
+    useClearKey: Boolean = false
 ) {
 
 
@@ -1923,7 +1960,20 @@ Log.i(TAG, "======================================")
     setDefaultRequestProperties(requestHeaders)
 }
 
-        val clearKeyResponse = buildClearKeyResponse(clearKey)
+        val clearKeyResponse = if (useClearKey) {
+    buildClearKeyResponse(clearKey)
+} else {
+    null
+}
+
+if (useClearKey && !isHlsStream) {
+    showPlayerDiagnostic(
+        "ERRO CLEARKEY\n\n" +
+        "A configuração ClearKey foi recebida, " +
+        "mas o endereço não foi identificado como HLS/M3U8."
+    )
+    return
+}
 
 val defaultDrmProvider = DefaultDrmSessionManagerProvider()
 
@@ -1943,7 +1993,13 @@ val localClearKeyManager = clearKeyResponse?.let { response ->
 val mediaSourceFactory = DefaultMediaSourceFactory(dsFactory)
     .setDrmSessionManagerProvider { mediaItem ->
 
-        if (localClearKeyManager != null && (isMpd(url) || isHlsStream)) {
+        if (
+    localClearKeyManager != null &&
+    (
+        (useClearKey && isHlsStream) ||
+        (!useClearKey && isMpd(url))
+    )
+) {
 
             Log.i(
                 TAG,
@@ -2220,7 +2276,7 @@ if (clearKeyResponse != null) {
 // HLS/M3U8: CONFIGURAÇÃO CLEARKEY
 // =================================================
 
-if (isHlsStream && clearKeyResponse != null) {
+if (isHlsStream && useClearKey && clearKeyResponse != null) {
 
     Log.i(TAG, "ClearKey local preparado para HLS/SAMPLE-AES.")
 
