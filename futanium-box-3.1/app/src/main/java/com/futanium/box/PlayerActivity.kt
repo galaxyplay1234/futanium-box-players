@@ -2099,7 +2099,15 @@ val p = ExoPlayer.Builder(this)
 
     val diagnostic = if (httpError != null) {
 
-        Log.e(TAG, "ERRO HTTP: ${httpError.responseCode}")
+        Log.e(TAG, "========== ERRO HTTP DETALHADO ==========")
+Log.e(TAG, "Código HTTP: ${httpError.responseCode}")
+Log.e(TAG, "Mensagem: ${httpError.responseMessage}")
+Log.e(TAG, "URL recusada: ${httpError.dataSpec.uri}")
+Log.e(TAG, "Referer enviado: ${!referer.isNullOrBlank()}")
+Log.e(TAG, "Origin enviado: ${!effectiveOrigin.isNullOrBlank()}")
+Log.e(TAG, "Cookie enviado: ${!cookie.isNullOrBlank()}")
+Log.e(TAG, "User-Agent enviado: ${!ua.isNullOrBlank()}")
+Log.e(TAG, "========================================")
 
         """
         FALHA NA REPRODUÇÃO
