@@ -130,7 +130,13 @@ private var reconnectRunnable: Runnable? = null
 
                 Log.w(TAG, "M3U8 travado. Iniciando reconexão.")
 
-                scheduleReconnect()
+showPlayerDiagnostic(
+    "M3U8 SEM RESPOSTA\n\n" +
+    "O vídeo ficou mais de 15 segundos carregando.\n\n" +
+    "O player está tentando reconectar..."
+)
+
+scheduleReconnect()
 
             } else {
 
@@ -1736,6 +1742,25 @@ private fun hideReconnectMessage() {
     reconnectText?.visibility = View.GONE
 }
 
+
+private fun showPlayerDiagnostic(message: String) {
+    runOnUiThread {
+        reconnectText?.apply {
+            text = message
+            visibility = View.VISIBLE
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            setPadding(
+                dp(16),
+                dp(12),
+                dp(16),
+                dp(12)
+            )
+            setBackgroundColor(Color.argb(190, 0, 0, 0))
+        }
+    }
+}
+
 // =========================================================
 // AGENDAR RECONEXÃO
 // =========================================================
@@ -1981,20 +2006,11 @@ val p = ExoPlayer.Builder(this)
     bufferingIndicator?.visibility = View.GONE
 
     Log.e(
-    TAG,
-    """
-    ===== ERRO FUTANIUM PLAYER =====
-    Código: ${error.errorCodeName}
-    Código numérico: ${error.errorCode}
-    Mensagem: ${error.message}
-    Causa: ${error.cause?.javaClass?.name}
-    Detalhe: ${error.cause?.message}
-    ===============================
-    """.trimIndent(),
-    error
-)
+        TAG,
+        "ERRO PLAYER: ${error.errorCodeName}",
+        error
+    )
 
-    // Procura o código HTTP real na cadeia de exceções.
     var cause: Throwable? = error
     var httpError: HttpDataSource.InvalidResponseCodeException? = null
 
@@ -2008,34 +2024,51 @@ val p = ExoPlayer.Builder(this)
         cause = cause.cause
     }
 
-    if (httpError != null) {
+    val diagnostic = if (httpError != null) {
 
-        Log.e(TAG, "========== ERRO HTTP ==========")
-        Log.e(TAG, "Status HTTP: ${httpError.responseCode}")
-        Log.e(TAG, "Mensagem: ${httpError.responseMessage}")
-        Log.e(TAG, "URL: ${httpError.dataSpec.uri}")
-        Log.e(TAG, "Cabeçalhos: ${httpError.headerFields}")
-        Log.e(TAG, "================================")
+        Log.e(TAG, "ERRO HTTP: ${httpError.responseCode}")
+
+        """
+        FALHA NA REPRODUÇÃO
+
+        Código: ${error.errorCodeName}
+
+        HTTP: ${httpError.responseCode}
+
+        Mensagem:
+        ${httpError.responseMessage ?: "Sem mensagem HTTP"}
+
+        Detalhe:
+        ${error.message ?: "Sem detalhes"}
+
+        Tentando reconectar...
+        """.trimIndent()
 
     } else {
 
-        Log.e(TAG, "Nenhum código HTTP específico encontrado.")
+        """
+        FALHA NA REPRODUÇÃO
+
+        Código: ${error.errorCodeName}
+
+        Número: ${error.errorCode}
+
+        Mensagem:
+        ${error.message ?: "Sem mensagem"}
+
+        Causa:
+        ${error.cause?.message ?: "Não identificada"}
+
+        Tentando reconectar...
+        """.trimIndent()
     }
 
-    
-if (isHlsStream) {
+    showPlayerDiagnostic(diagnostic)
 
-    Log.w(TAG, "Erro no Player. Tentando reconectar.")
-
-    scheduleReconnect()
-
-} else {
-
-    Log.w(TAG, "Falha na reprodução. Código: ${error.errorCodeName}")
+    if (isHlsStream) {
+        scheduleReconnect()
+    }
 }
-
-            } // Fecha onPlayerError()
-        }) // Fecha o addListener()
 
         // =====================================================
         // IDENTIFICAÇÃO AUTOMÁTICA + MPD
