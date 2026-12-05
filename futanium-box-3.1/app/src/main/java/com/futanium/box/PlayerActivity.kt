@@ -1372,6 +1372,7 @@ private fun isMpd(u: String): Boolean {
     val mediaUrl = config?.url ?: u
 
     return mediaUrl.contains(".mpd", ignoreCase = true) ||
+        mediaUrl.contains(".m3u8", ignoreCase = true) ||
         config?.type.equals("dash", ignoreCase = true)
 }
 
