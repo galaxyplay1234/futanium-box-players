@@ -1915,6 +1915,7 @@ val mediaSourceFactory = DefaultMediaSourceFactory(dsFactory)
 } else {
     defaultDrmProvider.get(mediaItem)
 }
+}
 
 val p = ExoPlayer.Builder(this)
             .setMediaSourceFactory(mediaSourceFactory)
