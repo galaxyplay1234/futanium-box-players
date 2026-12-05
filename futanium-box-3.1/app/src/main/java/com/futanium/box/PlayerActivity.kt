@@ -1355,7 +1355,19 @@ initPlayer(
     // IDENTIFICAÇÃO DO FORMATO
     // =========================================================
 
-    private fun isSupported(u: String): Boolean {
+    
+private fun isMpd(u: String): Boolean {
+    val config = parseStreamConfig(u)
+    val mediaUrl = (config?.url ?: u).lowercase(Locale.ROOT)
+
+    // A extensão real tem prioridade sobre o type informado no JSON.
+    if (mediaUrl.contains(".m3u8")) return false
+    if (mediaUrl.contains(".mpd")) return true
+
+    return config?.type.equals("dash", ignoreCase = true)
+}
+
+private fun isSupported(u: String): Boolean {
     val config = parseStreamConfig(u)
     val mediaUrl = (config?.url ?: u).lowercase(Locale.ROOT)
 
@@ -1367,16 +1379,6 @@ initPlayer(
         config?.type.equals("hls", ignoreCase = true)
 }
 
-private fun isMpd(u: String): Boolean {
-    val config = parseStreamConfig(u)
-    val mediaUrl = config?.url ?: u
-
-    return mediaUrl.contains(".mpd", ignoreCase = true) ||
-        (
-            config?.type.equals("dash", ignoreCase = true) &&
-            !mediaUrl.contains(".m3u8", ignoreCase = true)
-        )
-}
 
     private fun hideStatusBar() {
         insets.hide(WindowInsetsCompat.Type.statusBars())
@@ -1909,8 +1911,8 @@ val localClearKeyManager = clearKeyResponse?.let { response ->
 val mediaSourceFactory = DefaultMediaSourceFactory(dsFactory)
     .setDrmSessionManagerProvider { mediaItem ->
 
-        if (localClearKeyManager != null && (isMpd(url) || isHlsStream)) {
-    Log.i(TAG, "Utilizando ClearKey local.")
+        if (localClearKeyManager != null && isMpd(url)) {
+    Log.i(TAG, "Utilizando ClearKey local para DASH.")
     localClearKeyManager
 } else {
     defaultDrmProvider.get(mediaItem)
@@ -2158,16 +2160,7 @@ if (clearKeyResponse != null) {
 // HLS/M3U8: CONFIGURAÇÃO CLEARKEY
 // =================================================
 
-if (isHlsStream && clearKeyResponse != null) {
 
-    Log.i(TAG, "ClearKey local preparado para HLS.")
-
-    val drmConfiguration =
-        MediaItem.DrmConfiguration.Builder(C.CLEARKEY_UUID)
-            .build()
-
-    itemBuilder.setDrmConfiguration(drmConfiguration)
-}
 
             if (isFinishing || isDestroyed) return@launch
 
