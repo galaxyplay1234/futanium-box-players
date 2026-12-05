@@ -1943,13 +1943,23 @@ val localClearKeyManager = clearKeyResponse?.let { response ->
 val mediaSourceFactory = DefaultMediaSourceFactory(dsFactory)
     .setDrmSessionManagerProvider { mediaItem ->
 
-        if (localClearKeyManager != null && isMpd(url)) {
-    Log.i(TAG, "Utilizando ClearKey local para DASH.")
-    localClearKeyManager
-} else {
-    defaultDrmProvider.get(mediaItem)
-}
-}
+        if (localClearKeyManager != null && (isMpd(url) || isHlsStream)) {
+
+            Log.i(
+                TAG,
+                if (isMpd(url)) {
+                    "Utilizando ClearKey local para DASH."
+                } else {
+                    "ClearKey local disponível para HLS/SAMPLE-AES."
+                }
+            )
+
+            localClearKeyManager
+
+        } else {
+            defaultDrmProvider.get(mediaItem)
+        }
+    }
 
 val p = ExoPlayer.Builder(this)
             .setMediaSourceFactory(mediaSourceFactory)
@@ -2210,7 +2220,23 @@ if (clearKeyResponse != null) {
 // HLS/M3U8: CONFIGURAÇÃO CLEARKEY
 // =================================================
 
+if (isHlsStream && clearKeyResponse != null) {
 
+    Log.i(TAG, "ClearKey local preparado para HLS/SAMPLE-AES.")
+
+    val drmConfiguration =
+        MediaItem.DrmConfiguration.Builder(C.CLEARKEY_UUID)
+            .build()
+
+    itemBuilder.setDrmConfiguration(drmConfiguration)
+
+} else if (isHlsStream) {
+
+    Log.i(
+        TAG,
+        "HLS sem ClearKey local. AES-128 será tratado pelo ExoPlayer."
+    )
+}
 
             if (isFinishing || isDestroyed) return@launch
 
