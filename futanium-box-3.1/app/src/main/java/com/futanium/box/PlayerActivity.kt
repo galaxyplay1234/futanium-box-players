@@ -1981,10 +1981,18 @@ val p = ExoPlayer.Builder(this)
     bufferingIndicator?.visibility = View.GONE
 
     Log.e(
-        TAG,
-        "Erro de reprodução: ${error.errorCodeName}",
-        error
-    )
+    TAG,
+    """
+    ===== ERRO FUTANIUM PLAYER =====
+    Código: ${error.errorCodeName}
+    Código numérico: ${error.errorCode}
+    Mensagem: ${error.message}
+    Causa: ${error.cause?.javaClass?.name}
+    Detalhe: ${error.cause?.message}
+    ===============================
+    """.trimIndent(),
+    error
+)
 
     // Procura o código HTTP real na cadeia de exceções.
     var cause: Throwable? = error
