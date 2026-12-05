@@ -1863,6 +1863,13 @@ reconnectAttempts = 0
 
 Log.i(TAG, "LINK ESCOLHIDO PARA REPRODUÇÃO: $url")
 
+Log.i(TAG, "========== DIAGNÓSTICO HTTP ==========")
+Log.i(TAG, "Referer recebido: ${!referer.isNullOrBlank()}")
+Log.i(TAG, "User-Agent recebido: ${!ua.isNullOrBlank()}")
+Log.i(TAG, "Origin recebido: ${!origin.isNullOrBlank()}")
+Log.i(TAG, "Cookie recebido: ${!cookie.isNullOrBlank()}")
+Log.i(TAG, "======================================")
+
         // Evita criar dois ExoPlayers caso a captura seja chamada mais de uma vez.
         if (player != null) {
             Log.w(TAG, "Player já inicializado. Ignorando nova inicialização.")
