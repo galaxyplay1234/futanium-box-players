@@ -130,13 +130,7 @@ private var reconnectRunnable: Runnable? = null
 
                 Log.w(TAG, "M3U8 travado. Iniciando reconexão.")
 
-showPlayerDiagnostic(
-    "M3U8 SEM RESPOSTA\n\n" +
-    "O vídeo ficou mais de 15 segundos carregando.\n\n" +
-    "O player está tentando reconectar..."
-)
-
-scheduleReconnect()
+                scheduleReconnect()
 
             } else {
 
@@ -1253,20 +1247,6 @@ val streamConfig = parseStreamConfig(originalUrl)
 
 val url = streamConfig?.url ?: originalUrl
 val clearKey = streamConfig?.clearKey.orEmpty()
-
-// Identifica se a API enviou um M3U8 com ClearKey.
-val hasClearKey = clearKey.isNotBlank()
-
-// Se recebeu uma chave, ela precisa ser válida.
-// Não permite reproduzir esse canal como M3U8 normal.
-if (hasClearKey && buildClearKeyResponse(clearKey) == null) {
-    showPlayerDiagnostic(
-        "ERRO CLEARKEY\n\n" +
-        "A API enviou uma chave inválida.\n\n" +
-        "Verifique o formato KID:KEY."
-    )
-    return
-}
         val title = intent.getStringExtra(EXTRA_TITLE).orEmpty()
         val referer = intent.getStringExtra(EXTRA_REFERER)
         val ua = intent.getStringExtra(EXTRA_USER_AGENT)
@@ -1359,57 +1339,23 @@ if (hasClearKey && buildClearKeyResponse(clearKey) == null) {
 // LINK DIRETO M3U8 / MPD / JSON
 // =====================================================
 
-if (hasClearKey) {
-
-    Log.i(TAG, "ROTA SELECIONADA: HLS COM CLEARKEY")
-
-    initPlayer(
-        url,
-        title,
-        referer,
-        ua,
-        cookie,
-        subtitleUrl,
-        origin,
-        clearKey,
-        true
-    )
-
-} else {
-
-    Log.i(TAG, "ROTA SELECIONADA: HLS NORMAL")
-
-    initPlayer(
-        url,
-        title,
-        referer,
-        ua,
-        cookie,
-        subtitleUrl,
-        origin,
-        "",
-        false
-    )
-}
+initPlayer(
+    url,
+    title,
+    referer,
+    ua,
+    cookie,
+    subtitleUrl,
+    origin,
+    clearKey
+)
     }
 
     // =========================================================
     // IDENTIFICAÇÃO DO FORMATO
     // =========================================================
 
-    
-private fun isMpd(u: String): Boolean {
-    val config = parseStreamConfig(u)
-    val mediaUrl = (config?.url ?: u).lowercase(Locale.ROOT)
-
-    // A extensão real tem prioridade sobre o type informado no JSON.
-    if (mediaUrl.contains(".m3u8")) return false
-    if (mediaUrl.contains(".mpd")) return true
-
-    return config?.type.equals("dash", ignoreCase = true)
-}
-
-private fun isSupported(u: String): Boolean {
+    private fun isSupported(u: String): Boolean {
     val config = parseStreamConfig(u)
     val mediaUrl = (config?.url ?: u).lowercase(Locale.ROOT)
 
@@ -1421,6 +1367,13 @@ private fun isSupported(u: String): Boolean {
         config?.type.equals("hls", ignoreCase = true)
 }
 
+private fun isMpd(u: String): Boolean {
+    val config = parseStreamConfig(u)
+    val mediaUrl = config?.url ?: u
+
+    return mediaUrl.contains(".mpd", ignoreCase = true) ||
+        config?.type.equals("dash", ignoreCase = true)
+}
 
     private fun hideStatusBar() {
         insets.hide(WindowInsetsCompat.Type.statusBars())
@@ -1778,25 +1731,6 @@ private fun hideReconnectMessage() {
     reconnectText?.visibility = View.GONE
 }
 
-
-private fun showPlayerDiagnostic(message: String) {
-    runOnUiThread {
-        reconnectText?.apply {
-            text = message
-            visibility = View.VISIBLE
-            textSize = 14f
-            setTextColor(Color.WHITE)
-            setPadding(
-                dp(16),
-                dp(12),
-                dp(16),
-                dp(12)
-            )
-            setBackgroundColor(Color.argb(190, 0, 0, 0))
-        }
-    }
-}
-
 // =========================================================
 // AGENDAR RECONEXÃO
 // =========================================================
@@ -1880,8 +1814,7 @@ private fun scheduleReconnect() {
     cookie: String?,
     subtitleUrl: String?,
     origin: String?,
-    clearKey: String = "",
-    useClearKey: Boolean = false
+    clearKey: String = ""
 ) {
 
 
@@ -1899,13 +1832,6 @@ isHlsStream =
 reconnectAttempts = 0
 
 Log.i(TAG, "LINK ESCOLHIDO PARA REPRODUÇÃO: $url")
-
-Log.i(TAG, "========== DIAGNÓSTICO HTTP ==========")
-Log.i(TAG, "Referer recebido: ${!referer.isNullOrBlank()}")
-Log.i(TAG, "User-Agent recebido: ${!ua.isNullOrBlank()}")
-Log.i(TAG, "Origin recebido: ${!origin.isNullOrBlank()}")
-Log.i(TAG, "Cookie recebido: ${!cookie.isNullOrBlank()}")
-Log.i(TAG, "======================================")
 
         // Evita criar dois ExoPlayers caso a captura seja chamada mais de uma vez.
         if (player != null) {
@@ -1960,20 +1886,7 @@ Log.i(TAG, "======================================")
     setDefaultRequestProperties(requestHeaders)
 }
 
-        val clearKeyResponse = if (useClearKey) {
-    buildClearKeyResponse(clearKey)
-} else {
-    null
-}
-
-if (useClearKey && !isHlsStream) {
-    showPlayerDiagnostic(
-        "ERRO CLEARKEY\n\n" +
-        "A configuração ClearKey foi recebida, " +
-        "mas o endereço não foi identificado como HLS/M3U8."
-    )
-    return
-}
+        val clearKeyResponse = buildClearKeyResponse(clearKey)
 
 val defaultDrmProvider = DefaultDrmSessionManagerProvider()
 
@@ -1993,25 +1906,9 @@ val localClearKeyManager = clearKeyResponse?.let { response ->
 val mediaSourceFactory = DefaultMediaSourceFactory(dsFactory)
     .setDrmSessionManagerProvider { mediaItem ->
 
-        if (
-    localClearKeyManager != null &&
-    (
-        (useClearKey && isHlsStream) ||
-        (!useClearKey && isMpd(url))
-    )
-) {
-
-            Log.i(
-                TAG,
-                if (isMpd(url)) {
-                    "Utilizando ClearKey local para DASH."
-                } else {
-                    "ClearKey local disponível para HLS/SAMPLE-AES."
-                }
-            )
-
+        if (localClearKeyManager != null && isMpd(url)) {
+            Log.i(TAG, "Utilizando ClearKey local.")
             localClearKeyManager
-
         } else {
             defaultDrmProvider.get(mediaItem)
         }
@@ -2080,10 +1977,11 @@ val p = ExoPlayer.Builder(this)
 
     Log.e(
         TAG,
-        "ERRO PLAYER: ${error.errorCodeName}",
+        "Erro de reprodução: ${error.errorCodeName}",
         error
     )
 
+    // Procura o código HTTP real na cadeia de exceções.
     var cause: Throwable? = error
     var httpError: HttpDataSource.InvalidResponseCodeException? = null
 
@@ -2097,61 +1995,34 @@ val p = ExoPlayer.Builder(this)
         cause = cause.cause
     }
 
-    val diagnostic = if (httpError != null) {
+    if (httpError != null) {
 
-        Log.e(TAG, "========== ERRO HTTP DETALHADO ==========")
-Log.e(TAG, "Código HTTP: ${httpError.responseCode}")
-Log.e(TAG, "Mensagem: ${httpError.responseMessage}")
-Log.e(TAG, "URL recusada: ${httpError.dataSpec.uri}")
-Log.e(TAG, "Referer enviado: ${!referer.isNullOrBlank()}")
-Log.e(TAG, "Origin enviado: ${!effectiveOrigin.isNullOrBlank()}")
-Log.e(TAG, "Cookie enviado: ${!cookie.isNullOrBlank()}")
-Log.e(TAG, "User-Agent enviado: ${!ua.isNullOrBlank()}")
-Log.e(TAG, "========================================")
-
-        """
-        FALHA NA REPRODUÇÃO
-
-        Código: ${error.errorCodeName}
-
-        HTTP: ${httpError.responseCode}
-
-        Mensagem:
-        ${httpError.responseMessage ?: "Sem mensagem HTTP"}
-
-        Detalhe:
-        ${error.message ?: "Sem detalhes"}
-
-        Tentando reconectar...
-        """.trimIndent()
+        Log.e(TAG, "========== ERRO HTTP ==========")
+        Log.e(TAG, "Status HTTP: ${httpError.responseCode}")
+        Log.e(TAG, "Mensagem: ${httpError.responseMessage}")
+        Log.e(TAG, "URL: ${httpError.dataSpec.uri}")
+        Log.e(TAG, "Cabeçalhos: ${httpError.headerFields}")
+        Log.e(TAG, "================================")
 
     } else {
 
-        """
-        FALHA NA REPRODUÇÃO
-
-        Código: ${error.errorCodeName}
-
-        Número: ${error.errorCode}
-
-        Mensagem:
-        ${error.message ?: "Sem mensagem"}
-
-        Causa:
-        ${error.cause?.message ?: "Não identificada"}
-
-        Tentando reconectar...
-        """.trimIndent()
+        Log.e(TAG, "Nenhum código HTTP específico encontrado.")
     }
 
-    showPlayerDiagnostic(diagnostic)
+    
+if (isHlsStream) {
 
-    if (isHlsStream) {
-        scheduleReconnect()
-    }
+    Log.w(TAG, "Erro no Player. Tentando reconectar.")
+
+    scheduleReconnect()
+
+} else {
+
+    Log.w(TAG, "Falha na reprodução. Código: ${error.errorCodeName}")
 }
 
-}) // FECHA O p.addListener
+            } // Fecha onPlayerError()
+        }) // Fecha o addListener()
 
         // =====================================================
         // IDENTIFICAÇÃO AUTOMÁTICA + MPD
@@ -2279,28 +2150,6 @@ if (clearKeyResponse != null) {
                     )
                 }
             }
-
-// =================================================
-// HLS/M3U8: CONFIGURAÇÃO CLEARKEY
-// =================================================
-
-if (isHlsStream && useClearKey && clearKeyResponse != null) {
-
-    Log.i(TAG, "ClearKey local preparado para HLS/SAMPLE-AES.")
-
-    val drmConfiguration =
-        MediaItem.DrmConfiguration.Builder(C.CLEARKEY_UUID)
-            .build()
-
-    itemBuilder.setDrmConfiguration(drmConfiguration)
-
-} else if (isHlsStream) {
-
-    Log.i(
-        TAG,
-        "HLS sem ClearKey local. AES-128 será tratado pelo ExoPlayer."
-    )
-}
 
             if (isFinishing || isDestroyed) return@launch
 
